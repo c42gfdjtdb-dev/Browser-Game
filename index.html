@@ -38,6 +38,7 @@
         let keys = { left: false, right: false };
         let enemies = [];
         let coins = [];
+        let popups = [];
         let score = 0;
         let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
         let baseSpeed = 4;
@@ -51,6 +52,7 @@
             player.x = (canvas.width - player.w) / 2;
             enemies = [];
             coins = [];
+            popups = [];
             score = 0;
             baseSpeed = 4;
             running = true;
@@ -148,9 +150,18 @@
         }
 
         function spawnCoin() {
-            const size = 18;
-            const randX = 10 + Math.random() * (canvas.width - size - 20);
-            coins.push({ x: randX, y: -size, size: size });
+            const size = 20;
+            // Versucht bis zu 5-mal, eine freie Position ohne Block in der Nähe zu finden
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const randX = 15 + Math.random() * (canvas.width - size - 30);
+                const blocked = enemies.some(en => 
+                    en.y < 80 && Math.abs((en.x + en.w / 2) - (randX + size / 2)) < (en.w / 2 + size + 15)
+                );
+                if (!blocked) {
+                    coins.push({ x: randX, y: -size, size: size });
+                    return;
+                }
+            }
         }
 
         function drawOverlay(title, subtitle, extra = "") {
@@ -187,13 +198,13 @@
             // Hindernisse & Münzen erzeugen
             const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
             if (Math.random() < spawnChance) spawnEnemy();
-            if (Math.random() < 0.018) spawnCoin();
+            if (Math.random() < 0.022) spawnCoin();
 
             // Münzen bewegen, zeichnen & einsammeln prüfen
             coins = coins.filter(c => {
-                c.y += baseSpeed * 0.85; // Fallen etwas langsamer als Blöcke
+                c.y += baseSpeed * 0.85;
 
-                // Münze als gelben Kreis mit Goldrand zeichnen
+                // Münze zeichnen
                 ctx.beginPath();
                 ctx.arc(c.x + c.size / 2, c.y + c.size / 2, c.size / 2, 0, Math.PI * 2);
                 ctx.fillStyle = "#ffd700";
@@ -202,7 +213,7 @@
                 ctx.strokeStyle = "#d4a017";
                 ctx.stroke();
 
-                // Einsammeln prüfen (großzügige Hitbox)
+                // Einsammeln prüfen
                 if (player.x < c.x + c.size &&
                     player.x + player.w > c.x &&
                     player.y < c.y + c.size &&
@@ -210,34 +221,26 @@
                     score += 5;
                     increaseSpeed();
                     updateUI();
-                    return false; // Münze entfernen
+                    popups.push({ x: player.x + player.w / 2, y: player.y - 5, life: 30 });
+                    return false;
                 }
 
                 return c.y <= canvas.height;
             });
 
+            // +5 Punkte-Text animieren
+            popups = popups.filter(p => {
+                p.y -= 1;
+                p.life--;
+                ctx.fillStyle = "#d4a017";
+                ctx.font = "bold 16px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("+5", p.x, p.y);
+                return p.life > 0;
+            });
+
             // Blöcke bewegen & Hitbox prüfen
             const pad = 4;
             for (let i = 0; i < enemies.length; i++) {
-                let en = enemies[i];
-                en.y += baseSpeed;
-                en.x += en.vx;
 
-                if (en.type === "zigzag") {
-                    if (en.x <= 0) { en.x = 0; en.vx *= -1; }
-                    if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
-                }
-
-                ctx.fillStyle = en.color;
-                ctx.fillRect(en.x, en.y, en.w, en.h);
-
-                if (player.x + pad < en.x + en.w - pad &&
-                    player.x + player.w - pad > en.x + pad &&
-                    player.y + pad < en.y + en.h - pad &&
-                    player.y + player.h - pad > en.y + pad) {
-                    running = false;
-                    let recordText = "";
-                    if (score > highscore) {
-                        highscore = score;
-
-
+        
