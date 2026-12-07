@@ -37,7 +37,6 @@
         let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
         let enemies = [];
-        let coins = [];
         let score = 0;
         let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
         let baseSpeed = 4;
@@ -50,7 +49,6 @@
             cancelAnimationFrame(animId);
             player.x = (canvas.width - player.w) / 2;
             enemies = [];
-            coins = [];
             score = 0;
             baseSpeed = 4;
             running = true;
@@ -62,11 +60,6 @@
             document.getElementById("score").innerText = score;
             document.getElementById("highscore").innerText = highscore;
             document.getElementById("speedDisplay").innerText = (baseSpeed / 4).toFixed(1);
-        }
-
-        function increaseSpeed() {
-            baseSpeed = Math.min(12, 4 + (score * 0.08));
-            player.speed = Math.min(10, 6 + (score * 0.04));
         }
 
         // Maus- & Touch-Steuerung
@@ -125,15 +118,17 @@
             let w = 28;
             let h = 28;
             let vx = 0;
-            let color = "#d9534f";
+            let color = "#d9534f"; // Rot: Standard
 
             if (score >= 10 && roll < 0.25) {
+                // Zick-Zack-Block (Orange)
                 type = "zigzag";
                 w = 26;
                 h = 26;
                 vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
                 color = "#f0ad4e";
             } else if (roll < 0.45) {
+                // Breiter Block (Dunkelrot)
                 type = "wide";
                 w = 64;
                 h = 24;
@@ -145,12 +140,6 @@
                 : Math.random() * (canvas.width - w);
 
             enemies.push({ x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type });
-        }
-
-        function spawnCoin() {
-            const size = 18;
-            const randX = 10 + Math.random() * (canvas.width - size - 20);
-            coins.push({ x: randX, y: -size, size: size });
         }
 
         function drawOverlay(title, subtitle, extra = "") {
@@ -184,37 +173,11 @@
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Hindernisse & Münzen erzeugen
+            // Hindernisse erzeugen
             const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
-            if (Math.random() < spawnChance) spawnEnemy();
-            if (Math.random() < 0.018) spawnCoin();
-
-            // Münzen bewegen, zeichnen & einsammeln prüfen
-            coins = coins.filter(c => {
-                c.y += baseSpeed * 0.85; // Fallen etwas langsamer als Blöcke
-
-                // Münze als gelben Kreis mit Goldrand zeichnen
-                ctx.beginPath();
-                ctx.arc(c.x + c.size / 2, c.y + c.size / 2, c.size / 2, 0, Math.PI * 2);
-                ctx.fillStyle = "#ffd700";
-                ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = "#d4a017";
-                ctx.stroke();
-
-                // Einsammeln prüfen (großzügige Hitbox)
-                if (player.x < c.x + c.size &&
-                    player.x + player.w > c.x &&
-                    player.y < c.y + c.size &&
-                    player.y + player.h > c.y) {
-                    score += 5;
-                    increaseSpeed();
-                    updateUI();
-                    return false; // Münze entfernen
-                }
-
-                return c.y <= canvas.height;
-            });
+            if (Math.random() < spawnChance) {
+                spawnEnemy();
+            }
 
             // Blöcke bewegen & Hitbox prüfen
             const pad = 4;
@@ -223,6 +186,7 @@
                 en.y += baseSpeed;
                 en.x += en.vx;
 
+                // Zick-Zack-Blöcke prallen an den Wänden ab
                 if (en.type === "zigzag") {
                     if (en.x <= 0) { en.x = 0; en.vx *= -1; }
                     if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
@@ -239,4 +203,33 @@
                     let recordText = "";
                     if (score > highscore) {
                         highscore = score;
+                        localStorage.setItem("schulGameHighscore", highscore);
+                        updateUI();
+                        recordText = "Neuer Highscore!";
+                    }
+                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten", recordText);
+                    return;
+                }
+            }
+
+            // Punkte zählen & Tempo erhöhen
+            enemies = enemies.filter(en => {
+                if (en.y > canvas.height) {
+                    score++;
+                    baseSpeed = Math.min(12, 4 + (score * 0.08));
+                    player.speed = Math.min(10, 6 + (score * 0.04));
+                    updateUI();
+                    return false;
+                }
+                return true;
+            });
+
+            animId = requestAnimationFrame(loop);
+        }
+
+        // Startbildschirm anzeigen
+        drawOverlay("Übungsmodul bereit", "Ins Feld tippen oder 'Neustart' drücken");
+    </script>
+</body>
+</html>
 
