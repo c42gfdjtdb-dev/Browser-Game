@@ -2,19 +2,28 @@
 <html lang="de">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Lernplattform - Übersicht</title>
     <style>
-        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin-top: 20px; }
-        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 15px auto; touch-action: none; }
-        button { padding: 8px 16px; font-size: 14px; cursor: pointer; }
+        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin-top: 15px; user-select: none; -webkit-user-select: none; }
+        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 10px auto; touch-action: none; cursor: pointer; }
+        button { padding: 10px 18px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
+        button:active { background: #e0e0e0; }
+        .controls { display: flex; justify-content: center; gap: 10px; width: 320px; margin: 10px auto; }
+        .ctrl-btn { flex: 1; padding: 16px; font-size: 16px; font-weight: bold; touch-action: manipulation; }
     </style>
 </head>
 <body>
 
     <h3>Übungsmodul | Score: <span id="score">0</span></h3>
     <button onclick="startGame()">Start / Neustart</button>
+    
     <canvas id="game" width="320" height="400"></canvas>
-    <p><small>Steuerung: Pfeiltasten Links/Rechts gedrückt halten oder Tippen</small></p>
+    
+    <div class="controls">
+        <button class="ctrl-btn" id="btnLeft">◀ Links</button>
+        <button class="ctrl-btn" id="btnRight">Rechts ▶</button>
+    </div>
 
     <script>
         const canvas = document.getElementById("game");
@@ -37,7 +46,44 @@
             loop();
         }
 
-        // Flüssige Tastatursteuerung
+        // Hilfsfunktion: Spieler direkt auf Maus- oder Fingerposition setzen
+        function moveToPointer(clientX) {
+            if (!running) return;
+            const rect = canvas.getBoundingClientRect();
+            const targetX = clientX - rect.left - (player.w / 2);
+            player.x = Math.max(0, Math.min(canvas.width - player.w, targetX));
+        }
+
+        // Maus-Steuerung im Spielfeld
+        canvas.addEventListener("mousemove", e => moveToPointer(e.clientX));
+
+        // Touch-Ziehen (Drag) im Spielfeld
+        canvas.addEventListener("touchstart", e => {
+            e.preventDefault();
+            moveToPointer(e.touches[0].clientX);
+        }, { passive: false });
+        canvas.addEventListener("touchmove", e => {
+            e.preventDefault();
+            moveToPointer(e.touches[0].clientX);
+        }, { passive: false });
+
+        // On-Screen-Buttons (Maus & Touch)
+        const btnLeft = document.getElementById("btnLeft");
+        const btnRight = document.getElementById("btnRight");
+
+        btnLeft.addEventListener("mousedown", () => keys.left = true);
+        btnLeft.addEventListener("mouseup", () => keys.left = false);
+        btnLeft.addEventListener("mouseleave", () => keys.left = false);
+        btnLeft.addEventListener("touchstart", e => { e.preventDefault(); keys.left = true; });
+        btnLeft.addEventListener("touchend", e => { e.preventDefault(); keys.left = false; });
+
+        btnRight.addEventListener("mousedown", () => keys.right = true);
+        btnRight.addEventListener("mouseup", () => keys.right = false);
+        btnRight.addEventListener("mouseleave", () => keys.right = false);
+        btnRight.addEventListener("touchstart", e => { e.preventDefault(); keys.right = true; });
+        btnRight.addEventListener("touchend", e => { e.preventDefault(); keys.right = false; });
+
+        // Tastatursteuerung
         document.addEventListener("keydown", e => {
             if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
             if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
@@ -47,23 +93,11 @@
             if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
-        // Touchsteuerung für Tablets (gedrückt halten)
-        canvas.addEventListener("touchstart", e => {
-            e.preventDefault();
-            const touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
-            keys.left = touchX < canvas.width / 2;
-            keys.right = touchX >= canvas.width / 2;
-        });
-        canvas.addEventListener("touchend", () => {
-            keys.left = false;
-            keys.right = false;
-        });
-
         function loop() {
             if (!running) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Spieler exakt bis an die Ränder bewegen
+            // Bewegung über Buttons oder Tastatur
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
             if (player.x < 0) player.x = 0;
@@ -73,19 +107,18 @@
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Hindernisse über die gesamte Breite (inkl. Ränder) erzeugen
+            // Hindernisse erzeugen (inkl. Ränder)
             if (Math.random() < 0.045) {
                 const enemyW = 25;
-                // Spawnt gezielt auch mal exakt am linken oder rechten Rand
                 const randX = Math.random() < 0.2 
                     ? (Math.random() < 0.5 ? 0 : canvas.width - enemyW) 
                     : Math.random() * (canvas.width - enemyW);
                 enemies.push({ x: randX, y: -25, w: enemyW, h: 25 });
             }
 
-            // Hindernisse bewegen & präzise Hitbox prüfen
+            // Hindernisse bewegen & Hitbox prüfen
             ctx.fillStyle = "#d9534f";
-            const pad = 4; // 4px Toleranz für faire Hitbox
+            const pad = 4;
 
             for (let i = 0; i < enemies.length; i++) {
                 let en = enemies[i];
@@ -117,4 +150,5 @@
     </script>
 </body>
 </html>
+
 
