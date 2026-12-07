@@ -8,9 +8,10 @@
         body {
             font-family: Arial, sans-serif;
             text-align: center;
-            background: #0f172a;
+            background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
             color: #f1f5f9;
             margin: 12px;
+            min-height: 100vh;
             user-select: none;
             -webkit-user-select: none;
         }
@@ -24,14 +25,10 @@
             font-size: 16px;
         }
         canvas {
-            background-color: #1e293b;
-            background-image: 
-                linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-            background-size: 30px 30px;
-            border: 2px solid #334155;
-            border-radius: 8px;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            background: linear-gradient(180deg, #030712 0%, #0b0f29 50%, #161338 100%);
+            border: 2px solid #312e81;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(79, 70, 229, 0.25);
             display: block;
             margin: 0 auto;
             touch-action: none;
@@ -42,17 +39,18 @@
             padding: 8px 16px;
             font-size: 14px;
             cursor: pointer;
-            border: 1px solid #475569;
-            background: #1e293b;
-            color: #f8fafc;
+            border: 1px solid #4338ca;
+            background: #1e1b4b;
+            color: #e0e7ff;
             border-radius: 6px;
-            transition: background 0.15s;
+            transition: background 0.15s, box-shadow 0.15s;
         }
         button:hover {
-            background: #334155;
+            background: #312e81;
+            box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
         }
         button:active {
-            background: #475569;
+            background: #3730a3;
         }
         .controls {
             display: flex;
@@ -80,7 +78,6 @@
         <button onclick="startGame()">Neustart</button>
     </div>
     
-    <!-- Vergrößertes Spielfeld (600x680 statt 420x520) -->
     <canvas id="game" width="600" height="680"></canvas>
     
     <div class="controls">
@@ -101,6 +98,7 @@
         };
         let keys = { left: false, right: false };
         let enemies = [];
+        let stars = [];
         let score = 0;
         let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
         let baseSpeed = 4;
@@ -108,6 +106,49 @@
         let animId;
 
         document.getElementById("highscore").innerText = highscore;
+
+        // Sterne für den Weltraum-Hintergrund erzeugen
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < 85; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    size: Math.random() * 2.2 + 0.5,
+                    speedFactor: Math.random() * 0.7 + 0.2,
+                    alpha: Math.random() * 0.8 + 0.2
+                });
+            }
+        }
+
+        function drawSpaceBackground(moveStars = true) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dezenter Nebel-Schimmer im Hintergrund
+            const nebula = ctx.createRadialGradient(
+                canvas.width * 0.7, canvas.height * 0.3, 20,
+                canvas.width * 0.7, canvas.height * 0.3, 260
+            );
+            nebula.addColorStop(0, "rgba(99, 102, 241, 0.12)");
+            nebula.addColorStop(1, "rgba(99, 102, 241, 0)");
+            ctx.fillStyle = nebula;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Sterne bewegen und zeichnen
+            for (let s of stars) {
+                if (moveStars) {
+                    s.y += baseSpeed * s.speedFactor;
+                    if (s.y > canvas.height) {
+                        s.y = 0;
+                        s.x = Math.random() * canvas.width;
+                    }
+                }
+                ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
 
         function startGame() {
             cancelAnimationFrame(animId);
@@ -186,21 +227,21 @@
             let w = 30;
             let h = 30;
             let vx = 0;
-            let color = "#ef4444"; // Rot: Standard
+            let color = "#f43f5e"; // Neon-Rot
 
             if (score >= 10 && roll < 0.25) {
-                // Zick-Zack-Block (Orange)
+                // Zick-Zack-Block (Orange/Gold)
                 type = "zigzag";
                 w = 28;
                 h = 28;
                 vx = (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 1.8);
-                color = "#f59e0b";
+                color = "#fbbf24";
             } else if (roll < 0.45) {
-                // Breiter Block (Dunkelrot)
+                // Breiter Block (Purpur-Rot)
                 type = "wide";
                 w = 72;
                 h = 26;
-                color = "#b91c1c";
+                color = "#be123c";
             }
 
             const randX = Math.random() < 0.2 
@@ -211,7 +252,7 @@
         }
 
         function drawOverlay(title, subtitle, extra = "") {
-            ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+            ctx.fillStyle = "rgba(3, 7, 18, 0.82)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             
             ctx.fillStyle = "#f8fafc";
@@ -234,43 +275,3 @@
             running = false;
             cancelAnimationFrame(animId);
             let extraText = "";
-            if (score > highscore) {
-                highscore = score;
-                localStorage.setItem("schulGameHighscore", highscore);
-                extraText = "Neuer Highscore: " + highscore + "!";
-            } else {
-                extraText = "Erreichte Punkte: " + score;
-            }
-            updateUI();
-            drawOverlay("Game Over", "Klicke oder drücke Leertaste für Neustart", extraText);
-        }
-
-        function loop() {
-            if (!running) return;
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Spielerbewegung
-            if (keys.left) player.x -= player.speed;
-            if (keys.right) player.x += player.speed;
-            if (player.x < 0) player.x = 0;
-            if (player.x > canvas.width - player.w) player.x = canvas.width - player.w;
-
-            // Spieler zeichnen (Helles Cyan für starken Kontrast)
-            ctx.fillStyle = "#38bdf8";
-            ctx.fillRect(player.x, player.y, player.w, player.h);
-
-            // Hindernisse erzeugen (leicht erhöhte Rate passend zur größeren Breite)
-            const spawnChance = Math.min(0.14, 0.065 + (score * 0.0007));
-            if (Math.random() < spawnChance) {
-                spawnEnemy();
-            }
-
-            // Blöcke bewegen & Hitbox prüfen
-            const pad = 4;
-            for (let i = enemies.length - 1; i >= 0; i--) {
-                let en = enemies[i];
-                en.y += baseSpeed;
-                en.x += en.vx;
-
-
-
