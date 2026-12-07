@@ -5,68 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Lernplattform - Übersicht</title>
     <style>
-        body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            background: radial-gradient(circle at top, #0f172a 0%, #020617 100%);
-            color: #f1f5f9;
-            margin: 12px;
-            min-height: 100vh;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        .header {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            gap: 18px;
-            margin-bottom: 10px;
-            flex-wrap: wrap;
-            font-size: 16px;
-        }
-        canvas {
-            background: linear-gradient(180deg, #030712 0%, #0b0f29 50%, #161338 100%);
-            border: 2px solid #312e81;
-            border-radius: 10px;
-            box-shadow: 0 0 30px rgba(79, 70, 229, 0.25);
-            display: block;
-            margin: 0 auto;
-            touch-action: none;
-            cursor: pointer;
-            max-width: 100%;
-        }
-        button {
-            padding: 8px 16px;
-            font-size: 14px;
-            cursor: pointer;
-            border: 1px solid #4338ca;
-            background: #1e1b4b;
-            color: #e0e7ff;
-            border-radius: 6px;
-            transition: background 0.15s, box-shadow 0.15s;
-        }
-        button:hover {
-            background: #312e81;
-            box-shadow: 0 0 10px rgba(99, 102, 241, 0.4);
-        }
-        button:active {
-            background: #3730a3;
-        }
-        .controls {
-            display: flex;
-            justify-content: center;
-            gap: 12px;
-            width: 600px;
-            max-width: 100%;
-            margin: 12px auto;
-        }
-        .ctrl-btn {
-            flex: 1;
-            padding: 16px;
-            font-size: 16px;
-            font-weight: bold;
-            touch-action: manipulation;
-        }
+        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin: 10px; user-select: none; -webkit-user-select: none; }
+        .header { display: flex; justify-content: center; align-items: center; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
+        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 0 auto; touch-action: none; cursor: pointer; max-width: 100%; }
+        button { padding: 8px 16px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
+        button:active { background: #e0e0e0; }
+        .controls { display: flex; justify-content: center; gap: 10px; width: 420px; max-width: 100%; margin: 10px auto; }
+        .ctrl-btn { flex: 1; padding: 16px; font-size: 16px; font-weight: bold; touch-action: manipulation; }
     </style>
 </head>
 <body>
@@ -78,7 +23,7 @@
         <button onclick="startGame()">Neustart</button>
     </div>
     
-    <canvas id="game" width="600" height="680"></canvas>
+    <canvas id="game" width="420" height="520"></canvas>
     
     <div class="controls">
         <button class="ctrl-btn" id="btnLeft">◀ Links</button>
@@ -89,16 +34,9 @@
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
         
-        let player = { 
-            x: (canvas.width - 32) / 2, 
-            y: canvas.height - 50, 
-            w: 32, 
-            h: 32, 
-            speed: 7 
-        };
+        let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
         let enemies = [];
-        let stars = [];
         let score = 0;
         let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
         let baseSpeed = 4;
@@ -107,53 +45,9 @@
 
         document.getElementById("highscore").innerText = highscore;
 
-        // Sterne für den Weltraum-Hintergrund erzeugen
-        function initStars() {
-            stars = [];
-            for (let i = 0; i < 85; i++) {
-                stars.push({
-                    x: Math.random() * canvas.width,
-                    y: Math.random() * canvas.height,
-                    size: Math.random() * 2.2 + 0.5,
-                    speedFactor: Math.random() * 0.7 + 0.2,
-                    alpha: Math.random() * 0.8 + 0.2
-                });
-            }
-        }
-
-        function drawSpaceBackground(moveStars = true) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            // Dezenter Nebel-Schimmer im Hintergrund
-            const nebula = ctx.createRadialGradient(
-                canvas.width * 0.7, canvas.height * 0.3, 20,
-                canvas.width * 0.7, canvas.height * 0.3, 260
-            );
-            nebula.addColorStop(0, "rgba(99, 102, 241, 0.12)");
-            nebula.addColorStop(1, "rgba(99, 102, 241, 0)");
-            ctx.fillStyle = nebula;
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Sterne bewegen und zeichnen
-            for (let s of stars) {
-                if (moveStars) {
-                    s.y += baseSpeed * s.speedFactor;
-                    if (s.y > canvas.height) {
-                        s.y = 0;
-                        s.x = Math.random() * canvas.width;
-                    }
-                }
-                ctx.fillStyle = `rgba(255, 255, 255, ${s.alpha})`;
-                ctx.beginPath();
-                ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
-                ctx.fill();
-            }
-        }
-
         function startGame() {
             cancelAnimationFrame(animId);
             player.x = (canvas.width - player.w) / 2;
-            player.y = canvas.height - 50;
             enemies = [];
             score = 0;
             baseSpeed = 4;
@@ -209,39 +103,36 @@
 
         // Tastatursteuerung
         document.addEventListener("keydown", e => {
-            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
-            if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
-            if (e.key === " " && !running) {
-                e.preventDefault();
-                startGame();
-            }
+            if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+            if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+            if (e.key === " " && !running) startGame();
         });
         document.addEventListener("keyup", e => {
-            if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
-            if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+            if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+            if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
         function spawnEnemy() {
             const roll = Math.random();
             let type = "normal";
-            let w = 30;
-            let h = 30;
+            let w = 28;
+            let h = 28;
             let vx = 0;
-            let color = "#f43f5e"; // Neon-Rot
+            let color = "#d9534f"; // Rot: Standard
 
             if (score >= 10 && roll < 0.25) {
-                // Zick-Zack-Block (Orange/Gold)
+                // Zick-Zack-Block (Orange)
                 type = "zigzag";
-                w = 28;
-                h = 28;
-                vx = (Math.random() < 0.5 ? -1 : 1) * (2.2 + Math.random() * 1.8);
-                color = "#fbbf24";
-            } else if (roll < 0.45) {
-                // Breiter Block (Purpur-Rot)
-                type = "wide";
-                w = 72;
+                w = 26;
                 h = 26;
-                color = "#be123c";
+                vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
+                color = "#f0ad4e";
+            } else if (roll < 0.45) {
+                // Breiter Block (Dunkelrot)
+                type = "wide";
+                w = 64;
+                h = 24;
+                color = "#a94442";
             }
 
             const randX = Math.random() < 0.2 
@@ -252,26 +143,92 @@
         }
 
         function drawOverlay(title, subtitle, extra = "") {
-            ctx.fillStyle = "rgba(3, 7, 18, 0.82)";
+            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
-            
-            ctx.fillStyle = "#f8fafc";
-            ctx.font = "bold 28px Arial";
+            ctx.fillStyle = "#333";
+            ctx.font = "bold 24px Arial";
             ctx.textAlign = "center";
             ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 25);
-            
             if (extra) {
-                ctx.fillStyle = "#38bdf8";
-                ctx.font = "bold 18px Arial";
-                ctx.fillText(extra, canvas.width / 2, canvas.height / 2 + 10);
+                ctx.fillStyle = "#2b579a";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText(extra, canvas.width / 2, canvas.height / 2 + 5);
             }
-            
-            ctx.fillStyle = "#cbd5e1";
-            ctx.font = "16px Arial";
-            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 45);
+            ctx.fillStyle = "#555";
+            ctx.font = "15px Arial";
+            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 35);
         }
 
-        function gameOver() {
-            running = false;
-            cancelAnimationFrame(animId);
-            let extraText = "";
+        function loop() {
+            if (!running) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Spielerbewegung
+            if (keys.left) player.x -= player.speed;
+            if (keys.right) player.x += player.speed;
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width - player.w) player.x = canvas.width - player.w;
+
+            // Spieler zeichnen
+            ctx.fillStyle = "#2b579a";
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+
+            // Hindernisse erzeugen
+            const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
+            if (Math.random() < spawnChance) {
+                spawnEnemy();
+            }
+
+            // Blöcke bewegen & Hitbox prüfen
+            const pad = 4;
+            for (let i = 0; i < enemies.length; i++) {
+                let en = enemies[i];
+                en.y += baseSpeed;
+                en.x += en.vx;
+
+                // Zick-Zack-Blöcke prallen an den Wänden ab
+                if (en.type === "zigzag") {
+                    if (en.x <= 0) { en.x = 0; en.vx *= -1; }
+                    if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
+                }
+
+                ctx.fillStyle = en.color;
+                ctx.fillRect(en.x, en.y, en.w, en.h);
+
+                if (player.x + pad < en.x + en.w - pad &&
+                    player.x + player.w - pad > en.x + pad &&
+                    player.y + pad < en.y + en.h - pad &&
+                    player.y + player.h - pad > en.y + pad) {
+                    running = false;
+                    let recordText = "";
+                    if (score > highscore) {
+                        highscore = score;
+                        localStorage.setItem("schulGameHighscore", highscore);
+                        updateUI();
+                        recordText = "Neuer Highscore!";
+                    }
+                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten", recordText);
+                    return;
+                }
+            }
+
+            // Punkte zählen & Tempo erhöhen
+            enemies = enemies.filter(en => {
+                if (en.y > canvas.height) {
+                    score++;
+                    baseSpeed = Math.min(12, 4 + (score * 0.08));
+                    player.speed = Math.min(10, 6 + (score * 0.04));
+                    updateUI();
+                    return false;
+                }
+                return true;
+            });
+
+            animId = requestAnimationFrame(loop);
+        }
+
+        // Startbildschirm anzeigen
+        drawOverlay("Übungsmodul bereit", "Ins Feld tippen oder 'Neustart' drücken");
+    </script>
+</body>
+</html>
