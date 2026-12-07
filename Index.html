@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Lernplattform - Übersicht</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin-top: 20px; }
+        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 15px auto; touch-action: none; }
+        button { padding: 8px 16px; font-size: 14px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <h3>Übungsmodul | Score: <span id="score">0</span></h3>
+    <button onclick="startGame()">Start / Neustart</button>
+    <canvas id="game" width="320" height="400"></canvas>
+    <p><small>Steuerung: Pfeiltasten Links/Rechts oder Tippen</small></p>
+
+    <script>
+        const canvas = document.getElementById("game");
+        const ctx = canvas.getContext("2d");
+        let player = { x: 145, y: 360, w: 30, h: 30 };
+        let enemies = [];
+        let score = 0;
+        let running = false;
+
+        function startGame() {
+            player.x = 145;
+            enemies = [];
+            score = 0;
+            running = true;
+            document.getElementById("score").innerText = score;
+            loop();
+        }
+
+        // Tastatursteuerung
+        document.addEventListener("keydown", e => {
+            if (e.key === "ArrowLeft" && player.x > 0) player.x -= 25;
+            if (e.key === "ArrowRight" && player.x < canvas.width - player.w) player.x += 25;
+        });
+
+        // Touchsteuerung für iPads/Tablets
+        canvas.addEventListener("touchstart", e => {
+            const touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
+            if (touchX < canvas.width / 2 && player.x > 0) player.x -= 30;
+            else if (touchX >= canvas.width / 2 && player.x < canvas.width - player.w) player.x += 30;
+        });
+
+        function loop() {
+            if (!running) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Spieler zeichnen
+            ctx.fillStyle = "#2b579a";
+            ctx.fillRect(player.x, player.y, player.w, player.h);
+
+            // Neue Hindernisse erzeugen
+            if (Math.random() < 0.04) {
+                enemies.push({ x: Math.random() * (canvas.width - 25), y: 0, w: 25, h: 25 });
+            }
+
+            // Hindernisse bewegen & Kollision prüfen
+            ctx.fillStyle = "#d9534f";
+            for (let i = 0; i < enemies.length; i++) {
+                let en = enemies[i];
+                en.y += 4;
+                ctx.fillRect(en.x, en.y, en.w, en.h);
+
+                if (player.x < en.x + en.w && player.x + player.w > en.x &&
+                    player.y < en.y + en.h && player.y + player.h > en.y) {
+                    running = false;
+                    alert("Game Over! Dein Score: " + score);
+                }
+            }
+
+            // Punkte zählen
+            enemies = enemies.filter(en => {
+                if (en.y > canvas.height) {
+                    score++;
+                    document.getElementById("score").innerText = score;
+                    return false;
+                }
+                return true;
+            });
+
+            requestAnimationFrame(loop);
+        }
+    </script>
+</body>
+</html>
