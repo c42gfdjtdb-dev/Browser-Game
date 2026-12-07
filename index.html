@@ -6,7 +6,7 @@
     <title>Lernplattform - Übersicht</title>
     <style>
         body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin: 10px; user-select: none; -webkit-user-select: none; }
-        .header { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 8px; }
+        .header { display: flex; justify-content: center; align-items: center; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
         canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 0 auto; touch-action: none; cursor: pointer; max-width: 100%; }
         button { padding: 8px 16px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
         button:active { background: #e0e0e0; }
@@ -18,6 +18,7 @@
 
     <div class="header">
         <strong>Score: <span id="score">0</span></strong>
+        <span>Highscore: <strong id="highscore">0</strong></span>
         <span>Speed: <span id="speedDisplay">1.0</span>x</span>
         <button onclick="startGame()">Neustart</button>
     </div>
@@ -37,10 +38,12 @@
         let keys = { left: false, right: false };
         let enemies = [];
         let score = 0;
+        let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
         let baseSpeed = 4;
         let running = false;
-        let gameOver = false;
         let animId;
+
+        document.getElementById("highscore").innerText = highscore;
 
         function startGame() {
             cancelAnimationFrame(animId);
@@ -49,17 +52,17 @@
             score = 0;
             baseSpeed = 4;
             running = true;
-            gameOver = false;
             updateUI();
             loop();
         }
 
         function updateUI() {
             document.getElementById("score").innerText = score;
+            document.getElementById("highscore").innerText = highscore;
             document.getElementById("speedDisplay").innerText = (baseSpeed / 4).toFixed(1);
         }
 
-        // Maus- & Touch-Steuerung (skaliert sauber, falls Canvas auf Handys verkleinert wird)
+        // Maus- & Touch-Steuerung
         function moveToPointer(clientX) {
             if (!running) return;
             const rect = canvas.getBoundingClientRect();
@@ -109,15 +112,51 @@
             if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
-        function drawOverlay(title, subtitle) {
-            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        function spawnEnemy() {
+            const roll = Math.random();
+            let type = "normal";
+            let w = 28;
+            let h = 28;
+            let vx = 0;
+            let color = "#d9534f"; // Rot: Standard
+
+            if (score >= 10 && roll < 0.25) {
+                // Zick-Zack-Block (Orange)
+                type = "zigzag";
+                w = 26;
+                h = 26;
+                vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
+                color = "#f0ad4e";
+            } else if (roll < 0.45) {
+                // Breiter Block (Dunkelrot)
+                type = "wide";
+                w = 64;
+                h = 24;
+                color = "#a94442";
+            }
+
+            const randX = Math.random() < 0.2 
+                ? (Math.random() < 0.5 ? 0 : canvas.width - w) 
+                : Math.random() * (canvas.width - w);
+
+            enemies.push({ x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type });
+        }
+
+        function drawOverlay(title, subtitle, extra = "") {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             ctx.fillStyle = "#333";
             ctx.font = "bold 24px Arial";
             ctx.textAlign = "center";
-            ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 15);
-            ctx.font = "16px Arial";
-            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 20);
+            ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 25);
+            if (extra) {
+                ctx.fillStyle = "#2b579a";
+                ctx.font = "bold 16px Arial";
+                ctx.fillText(extra, canvas.width / 2, canvas.height / 2 + 5);
+            }
+            ctx.fillStyle = "#555";
+            ctx.font = "15px Arial";
+            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 35);
         }
 
         function loop() {
@@ -134,23 +173,26 @@
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Dynamische Spawn-Rate passend zur Geschwindigkeit und Feldbreite
+            // Hindernisse erzeugen
             const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
             if (Math.random() < spawnChance) {
-                const enemyW = 28;
-                const randX = Math.random() < 0.2 
-                    ? (Math.random() < 0.5 ? 0 : canvas.width - enemyW) 
-                    : Math.random() * (canvas.width - enemyW);
-                enemies.push({ x: randX, y: -28, w: enemyW, h: 28 });
+                spawnEnemy();
             }
 
             // Blöcke bewegen & Hitbox prüfen
-            ctx.fillStyle = "#d9534f";
             const pad = 4;
-
             for (let i = 0; i < enemies.length; i++) {
                 let en = enemies[i];
                 en.y += baseSpeed;
+                en.x += en.vx;
+
+                // Zick-Zack-Blöcke prallen an den Wänden ab
+                if (en.type === "zigzag") {
+                    if (en.x <= 0) { en.x = 0; en.vx *= -1; }
+                    if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
+                }
+
+                ctx.fillStyle = en.color;
                 ctx.fillRect(en.x, en.y, en.w, en.h);
 
                 if (player.x + pad < en.x + en.w - pad &&
@@ -158,17 +200,22 @@
                     player.y + pad < en.y + en.h - pad &&
                     player.y + player.h - pad > en.y + pad) {
                     running = false;
-                    gameOver = true;
-                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten");
+                    let recordText = "";
+                    if (score > highscore) {
+                        highscore = score;
+                        localStorage.setItem("schulGameHighscore", highscore);
+                        updateUI();
+                        recordText = "Neuer Highscore!";
+                    }
+                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten", recordText);
                     return;
                 }
             }
 
-            // Punkte zählen & Geschwindigkeit erhöhen (wie Geometry Dash)
+            // Punkte zählen & Tempo erhöhen
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
-                    // Steigt bis maximal Geschwindigkeit 12 (3.0x Speed)
                     baseSpeed = Math.min(12, 4 + (score * 0.08));
                     player.speed = Math.min(10, 6 + (score * 0.04));
                     updateUI();
@@ -185,3 +232,4 @@
     </script>
 </body>
 </html>
+
