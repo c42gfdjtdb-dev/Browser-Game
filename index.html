@@ -14,18 +14,22 @@
     <h3>Übungsmodul | Score: <span id="score">0</span></h3>
     <button onclick="startGame()">Start / Neustart</button>
     <canvas id="game" width="320" height="400"></canvas>
-    <p><small>Steuerung: Pfeiltasten Links/Rechts oder Tippen</small></p>
+    <p><small>Steuerung: Pfeiltasten Links/Rechts gedrückt halten oder Tippen</small></p>
 
     <script>
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
-        let player = { x: 145, y: 360, w: 30, h: 30 };
+        
+        let player = { x: 145, y: 360, w: 30, h: 30, speed: 5 };
+        let keys = { left: false, right: false };
         let enemies = [];
         let score = 0;
         let running = false;
+        let animId;
 
         function startGame() {
-            player.x = 145;
+            cancelAnimationFrame(animId);
+            player.x = (canvas.width - player.w) / 2;
             enemies = [];
             score = 0;
             running = true;
@@ -33,43 +37,68 @@
             loop();
         }
 
-        // Tastatursteuerung
+        // Flüssige Tastatursteuerung
         document.addEventListener("keydown", e => {
-            if (e.key === "ArrowLeft" && player.x > 0) player.x -= 25;
-            if (e.key === "ArrowRight" && player.x < canvas.width - player.w) player.x += 25;
+            if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
+            if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+        });
+        document.addEventListener("keyup", e => {
+            if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
+            if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
-        // Touchsteuerung für iPads/Tablets
+        // Touchsteuerung für Tablets (gedrückt halten)
         canvas.addEventListener("touchstart", e => {
+            e.preventDefault();
             const touchX = e.touches[0].clientX - canvas.getBoundingClientRect().left;
-            if (touchX < canvas.width / 2 && player.x > 0) player.x -= 30;
-            else if (touchX >= canvas.width / 2 && player.x < canvas.width - player.w) player.x += 30;
+            keys.left = touchX < canvas.width / 2;
+            keys.right = touchX >= canvas.width / 2;
+        });
+        canvas.addEventListener("touchend", () => {
+            keys.left = false;
+            keys.right = false;
         });
 
         function loop() {
             if (!running) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+            // Spieler exakt bis an die Ränder bewegen
+            if (keys.left) player.x -= player.speed;
+            if (keys.right) player.x += player.speed;
+            if (player.x < 0) player.x = 0;
+            if (player.x > canvas.width - player.w) player.x = canvas.width - player.w;
+
             // Spieler zeichnen
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Neue Hindernisse erzeugen
-            if (Math.random() < 0.04) {
-                enemies.push({ x: Math.random() * (canvas.width - 25), y: 0, w: 25, h: 25 });
+            // Hindernisse über die gesamte Breite (inkl. Ränder) erzeugen
+            if (Math.random() < 0.045) {
+                const enemyW = 25;
+                // Spawnt gezielt auch mal exakt am linken oder rechten Rand
+                const randX = Math.random() < 0.2 
+                    ? (Math.random() < 0.5 ? 0 : canvas.width - enemyW) 
+                    : Math.random() * (canvas.width - enemyW);
+                enemies.push({ x: randX, y: -25, w: enemyW, h: 25 });
             }
 
-            // Hindernisse bewegen & Kollision prüfen
+            // Hindernisse bewegen & präzise Hitbox prüfen
             ctx.fillStyle = "#d9534f";
+            const pad = 4; // 4px Toleranz für faire Hitbox
+
             for (let i = 0; i < enemies.length; i++) {
                 let en = enemies[i];
                 en.y += 4;
                 ctx.fillRect(en.x, en.y, en.w, en.h);
 
-                if (player.x < en.x + en.w && player.x + player.w > en.x &&
-                    player.y < en.y + en.h && player.y + player.h > en.y) {
+                if (player.x + pad < en.x + en.w - pad &&
+                    player.x + player.w - pad > en.x + pad &&
+                    player.y + pad < en.y + en.h - pad &&
+                    player.y + player.h - pad > en.y + pad) {
                     running = false;
                     alert("Game Over! Dein Score: " + score);
+                    return;
                 }
             }
 
@@ -83,8 +112,9 @@
                 return true;
             });
 
-            requestAnimationFrame(loop);
+            animId = requestAnimationFrame(loop);
         }
     </script>
 </body>
 </html>
+
