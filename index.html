@@ -5,20 +5,24 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Lernplattform - Übersicht</title>
     <style>
-        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin-top: 15px; user-select: none; -webkit-user-select: none; }
-        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 10px auto; touch-action: none; cursor: pointer; }
-        button { padding: 10px 18px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
+        body { font-family: Arial, sans-serif; text-align: center; background: #f4f4f4; color: #333; margin: 10px; user-select: none; -webkit-user-select: none; }
+        .header { display: flex; justify-content: center; align-items: center; gap: 15px; margin-bottom: 8px; }
+        canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 0 auto; touch-action: none; cursor: pointer; max-width: 100%; }
+        button { padding: 8px 16px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
         button:active { background: #e0e0e0; }
-        .controls { display: flex; justify-content: center; gap: 10px; width: 320px; margin: 10px auto; }
+        .controls { display: flex; justify-content: center; gap: 10px; width: 420px; max-width: 100%; margin: 10px auto; }
         .ctrl-btn { flex: 1; padding: 16px; font-size: 16px; font-weight: bold; touch-action: manipulation; }
     </style>
 </head>
 <body>
 
-    <h3>Übungsmodul | Score: <span id="score">0</span></h3>
-    <button onclick="startGame()">Start / Neustart</button>
+    <div class="header">
+        <strong>Score: <span id="score">0</span></strong>
+        <span>Speed: <span id="speedDisplay">1.0</span>x</span>
+        <button onclick="startGame()">Neustart</button>
+    </div>
     
-    <canvas id="game" width="320" height="400"></canvas>
+    <canvas id="game" width="420" height="520"></canvas>
     
     <div class="controls">
         <button class="ctrl-btn" id="btnLeft">◀ Links</button>
@@ -29,11 +33,13 @@
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
         
-        let player = { x: 145, y: 360, w: 30, h: 30, speed: 5 };
+        let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
         let enemies = [];
         let score = 0;
+        let baseSpeed = 4;
         let running = false;
+        let gameOver = false;
         let animId;
 
         function startGame() {
@@ -41,33 +47,42 @@
             player.x = (canvas.width - player.w) / 2;
             enemies = [];
             score = 0;
+            baseSpeed = 4;
             running = true;
-            document.getElementById("score").innerText = score;
+            gameOver = false;
+            updateUI();
             loop();
         }
 
-        // Hilfsfunktion: Spieler direkt auf Maus- oder Fingerposition setzen
+        function updateUI() {
+            document.getElementById("score").innerText = score;
+            document.getElementById("speedDisplay").innerText = (baseSpeed / 4).toFixed(1);
+        }
+
+        // Maus- & Touch-Steuerung (skaliert sauber, falls Canvas auf Handys verkleinert wird)
         function moveToPointer(clientX) {
             if (!running) return;
             const rect = canvas.getBoundingClientRect();
-            const targetX = clientX - rect.left - (player.w / 2);
+            const scaleX = canvas.width / rect.width;
+            const targetX = (clientX - rect.left) * scaleX - (player.w / 2);
             player.x = Math.max(0, Math.min(canvas.width - player.w, targetX));
         }
 
-        // Maus-Steuerung im Spielfeld
         canvas.addEventListener("mousemove", e => moveToPointer(e.clientX));
+        canvas.addEventListener("click", () => { if (!running) startGame(); });
 
-        // Touch-Ziehen (Drag) im Spielfeld
         canvas.addEventListener("touchstart", e => {
             e.preventDefault();
+            if (!running) { startGame(); return; }
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
+        
         canvas.addEventListener("touchmove", e => {
             e.preventDefault();
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
 
-        // On-Screen-Buttons (Maus & Touch)
+        // On-Screen-Buttons
         const btnLeft = document.getElementById("btnLeft");
         const btnRight = document.getElementById("btnRight");
 
@@ -87,17 +102,29 @@
         document.addEventListener("keydown", e => {
             if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
             if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
+            if (e.key === " " && !running) startGame();
         });
         document.addEventListener("keyup", e => {
             if (e.key === "ArrowLeft" || e.key === "a") keys.left = false;
             if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
+        function drawOverlay(title, subtitle) {
+            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#333";
+            ctx.font = "bold 24px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(title, canvas.width / 2, canvas.height / 2 - 15);
+            ctx.font = "16px Arial";
+            ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 20);
+        }
+
         function loop() {
             if (!running) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Bewegung über Buttons oder Tastatur
+            // Spielerbewegung
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
             if (player.x < 0) player.x = 0;
@@ -107,22 +134,23 @@
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Hindernisse erzeugen (inkl. Ränder)
-            if (Math.random() < 0.045) {
-                const enemyW = 25;
+            // Dynamische Spawn-Rate passend zur Geschwindigkeit und Feldbreite
+            const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
+            if (Math.random() < spawnChance) {
+                const enemyW = 28;
                 const randX = Math.random() < 0.2 
                     ? (Math.random() < 0.5 ? 0 : canvas.width - enemyW) 
                     : Math.random() * (canvas.width - enemyW);
-                enemies.push({ x: randX, y: -25, w: enemyW, h: 25 });
+                enemies.push({ x: randX, y: -28, w: enemyW, h: 28 });
             }
 
-            // Hindernisse bewegen & Hitbox prüfen
+            // Blöcke bewegen & Hitbox prüfen
             ctx.fillStyle = "#d9534f";
             const pad = 4;
 
             for (let i = 0; i < enemies.length; i++) {
                 let en = enemies[i];
-                en.y += 4;
+                en.y += baseSpeed;
                 ctx.fillRect(en.x, en.y, en.w, en.h);
 
                 if (player.x + pad < en.x + en.w - pad &&
@@ -130,16 +158,20 @@
                     player.y + pad < en.y + en.h - pad &&
                     player.y + player.h - pad > en.y + pad) {
                     running = false;
-                    alert("Game Over! Dein Score: " + score);
+                    gameOver = true;
+                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten");
                     return;
                 }
             }
 
-            // Punkte zählen
+            // Punkte zählen & Geschwindigkeit erhöhen (wie Geometry Dash)
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
-                    document.getElementById("score").innerText = score;
+                    // Steigt bis maximal Geschwindigkeit 12 (3.0x Speed)
+                    baseSpeed = Math.min(12, 4 + (score * 0.08));
+                    player.speed = Math.min(10, 6 + (score * 0.04));
+                    updateUI();
                     return false;
                 }
                 return true;
@@ -147,8 +179,9 @@
 
             animId = requestAnimationFrame(loop);
         }
+
+        // Startbildschirm anzeigen
+        drawOverlay("Übungsmodul bereit", "Ins Feld tippen oder 'Neustart' drücken");
     </script>
 </body>
 </html>
-
-
