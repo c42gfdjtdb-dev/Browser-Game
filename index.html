@@ -9,9 +9,13 @@
         .header { display: flex; justify-content: center; align-items: center; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
         canvas { background: #ffffff; border: 1px solid #ccc; display: block; margin: 0 auto; touch-action: none; cursor: pointer; max-width: 100%; }
         button { padding: 8px 16px; font-size: 14px; cursor: pointer; border: 1px solid #bbb; background: #fff; border-radius: 4px; }
-        button:active { background: #e0e0e0; }
+        button:active, .difficulty-btn.active { background: #e0e0e0; }
         .controls { display: flex; justify-content: center; gap: 10px; width: 420px; max-width: 100%; margin: 10px auto; }
         .ctrl-btn { flex: 1; padding: 16px; font-size: 16px; font-weight: bold; touch-action: manipulation; }
+        .menu { display: flex; justify-content: center; align-items: center; gap: 8px; width: 420px; max-width: 100%; margin: 10px auto; flex-wrap: wrap; }
+        .menu strong { width: 100%; }
+        .difficulty-btn.active { border: 2px solid #2b579a; background: #dce7f5; }
+        .hidden { display: none !important; }
     </style>
 </head>
 <body>
@@ -20,7 +24,16 @@
         <strong>Score: <span id="score">0</span></strong>
         <span>Highscore: <strong id="highscore">0</strong></span>
         <span>Speed: <span id="speedDisplay">1.0</span>x</span>
+        <button onclick="showMenu()">Schwierigkeit</button>
         <button onclick="startGame()">Neustart</button>
+    </div>
+
+    <div class="menu" id="gameMenu">
+        <strong>Schwierigkeit wählen</strong>
+        <button class="difficulty-btn" data-difficulty="easy">Leicht</button>
+        <button class="difficulty-btn active" data-difficulty="normal">Normal</button>
+        <button class="difficulty-btn" data-difficulty="hard">Schwer</button>
+        <button onclick="startGame()">Spiel starten</button>
     </div>
     
     <canvas id="game" width="420" height="520"></canvas>
@@ -42,17 +55,35 @@
         let baseSpeed = 4;
         let running = false;
         let animId;
+        let difficulty = "normal";
+
+        const difficultySettings = {
+            easy:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.05, playerIncrease: 0.03, minSpawn: 0.035, maxSpawn: 0.085, spawnIncrease: 0.0005 },
+            normal: { startSpeed: 4, playerSpeed: 6, enemyIncrease: 0.08, playerIncrease: 0.04, minSpawn: 0.050, maxSpawn: 0.110, spawnIncrease: 0.0006 },
+            hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 }
+        };
 
         document.getElementById("highscore").innerText = highscore;
 
+        function showMenu() {
+            running = false;
+            cancelAnimationFrame(animId);
+            keys.left = false;
+            keys.right = false;
+            document.getElementById("gameMenu").classList.remove("hidden");
+            drawOverlay("Schwierigkeit wählen", "Wähle Leicht, Normal oder Schwer");
+        }
+
         function startGame() {
             cancelAnimationFrame(animId);
+            const settings = difficultySettings[difficulty];
             player.x = (canvas.width - player.w) / 2;
+            player.speed = settings.playerSpeed;
             enemies = [];
             score = 0;
-            baseSpeed = 4;
-            player.speed = 6;
+            baseSpeed = settings.startSpeed;
             running = true;
+            document.getElementById("gameMenu").classList.add("hidden");
             updateUI();
             loop();
         }
@@ -60,8 +91,16 @@
         function updateUI() {
             document.getElementById("score").innerText = score;
             document.getElementById("highscore").innerText = highscore;
-            document.getElementById("speedDisplay").innerText = (baseSpeed / 4).toFixed(1);
+            document.getElementById("speedDisplay").innerText = (baseSpeed / difficultySettings[difficulty].startSpeed).toFixed(1);
         }
+
+        document.querySelectorAll(".difficulty-btn").forEach(button => {
+            button.addEventListener("click", () => {
+                difficulty = button.dataset.difficulty;
+                document.querySelectorAll(".difficulty-btn").forEach(btn => btn.classList.remove("active"));
+                button.classList.add("active");
+            });
+        });
 
         // Maus- & Touch-Steuerung
         function moveToPointer(clientX) {
@@ -119,17 +158,15 @@
             let w = 28;
             let h = 28;
             let vx = 0;
-            let color = "#d9534f"; // Rot: Standard
+            let color = "#d9534f";
 
             if (score >= 10 && roll < 0.25) {
-                // Zick-Zack-Block (Orange)
                 type = "zigzag";
                 w = 26;
                 h = 26;
                 vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
                 color = "#f0ad4e";
             } else if (roll < 0.45) {
-                // Breiter Block (Dunkelrot)
                 type = "wide";
                 w = 64;
                 h = 24;
@@ -164,30 +201,26 @@
             if (!running) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Spielerbewegung
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
             if (player.x < 0) player.x = 0;
             if (player.x > canvas.width - player.w) player.x = canvas.width - player.w;
 
-            // Spieler zeichnen
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            // Hindernisse erzeugen
-            const spawnChance = Math.min(0.11, 0.05 + (score * 0.0006));
+            const settings = difficultySettings[difficulty];
+            const spawnChance = Math.min(settings.maxSpawn, settings.minSpawn + (score * settings.spawnIncrease));
             if (Math.random() < spawnChance) {
                 spawnEnemy();
             }
 
-            // Blöcke bewegen & Hitbox prüfen
             const pad = 4;
             for (let i = 0; i < enemies.length; i++) {
                 let en = enemies[i];
                 en.y += baseSpeed;
                 en.x += en.vx;
 
-                // Zick-Zack-Blöcke prallen an den Wänden ab
                 if (en.type === "zigzag") {
                     if (en.x <= 0) { en.x = 0; en.vx *= -1; }
                     if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
@@ -208,17 +241,18 @@
                         updateUI();
                         recordText = "Neuer Highscore!";
                     }
+                    document.getElementById("gameMenu").classList.remove("hidden");
                     drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten", recordText);
                     return;
                 }
             }
 
-            // Punkte zählen & Tempo unbegrenzt erhöhen
+            // Die Geschwindigkeit steigt bei jedem Punkt weiter – ohne obere Grenze.
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
-                    baseSpeed = 4 + (score * 0.08);
-                    player.speed = 6 + (score * 0.04);
+                    baseSpeed = settings.startSpeed + (score * settings.enemyIncrease);
+                    player.speed = settings.playerSpeed + (score * settings.playerIncrease);
                     updateUI();
                     return false;
                 }
@@ -228,8 +262,7 @@
             animId = requestAnimationFrame(loop);
         }
 
-        // Startbildschirm anzeigen
-        drawOverlay("Übungsmodul bereit", "Ins Feld tippen oder 'Neustart' drücken");
+        showMenu();
     </script>
 </body>
 </html>
