@@ -24,12 +24,14 @@
         <strong>Score: <span id="score">0</span></strong>
         <span>Highscore: <strong id="highscore">0</strong></span>
         <span>Speed: <span id="speedDisplay">1.0</span>x</span>
+        <span id="timerDisplay" class="hidden">Zeit: <strong id="survivalTimer">5.0</strong>s</span>
         <button onclick="showMenu()">Schwierigkeit</button>
         <button onclick="startGame()">Neustart</button>
     </div>
 
     <div class="menu" id="gameMenu">
         <strong>Schwierigkeit wählen</strong>
+        <button class="difficulty-btn" data-difficulty="baby">Baby</button>
         <button class="difficulty-btn" data-difficulty="easy">Leicht</button>
         <button class="difficulty-btn active" data-difficulty="normal">Normal</button>
         <button class="difficulty-btn" data-difficulty="hard">Schwer</button>
@@ -48,6 +50,7 @@
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
         const WALL_WIDTH = 12;
+        const SURVIVAL_TIME = 5;
         
         let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
@@ -58,8 +61,11 @@
         let baseSpeed = 4;
         let running = false;
         let animId;
+        let survivalTimer = SURVIVAL_TIME;
+        let lastFrameTime = 0;
 
         const difficultySettings = {
+            baby:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.04, playerIncrease: 0.02, minSpawn: 0.09, maxSpawn: 0.13, spawnIncrease: 0.0003 },
             easy:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.05, playerIncrease: 0.03, minSpawn: 0.035, maxSpawn: 0.085, spawnIncrease: 0.0005 },
             normal: { startSpeed: 4, playerSpeed: 6, enemyIncrease: 0.08, playerIncrease: 0.04, minSpawn: 0.050, maxSpawn: 0.110, spawnIncrease: 0.0006 },
             hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 },
@@ -78,6 +84,7 @@
             keys.left = false;
             keys.right = false;
             document.getElementById("gameMenu").classList.remove("hidden");
+            document.getElementById("timerDisplay").classList.toggle("hidden", difficulty !== "baby");
             drawOverlay("Schwierigkeit wählen", "Wähle einen Modus und starte");
         }
 
@@ -89,9 +96,12 @@
             player.speed = settings.playerSpeed;
             enemies = [];
             score = 0;
+            survivalTimer = SURVIVAL_TIME;
+            lastFrameTime = 0;
             baseSpeed = settings.startSpeed * startMultiplier;
             running = true;
             document.getElementById("gameMenu").classList.add("hidden");
+            document.getElementById("timerDisplay").classList.toggle("hidden", difficulty !== "baby");
             updateUI();
             loop();
         }
@@ -100,6 +110,7 @@
             document.getElementById("score").innerText = score;
             document.getElementById("highscore").innerText = highscore;
             document.getElementById("speedDisplay").innerText = (baseSpeed / difficultySettings[difficulty].startSpeed).toFixed(1);
+            document.getElementById("survivalTimer").innerText = Math.max(0, survivalTimer).toFixed(1);
         }
 
         document.querySelectorAll(".difficulty-btn").forEach(button => {
@@ -108,6 +119,7 @@
                 highscore = loadHighscore(difficulty);
                 document.querySelectorAll(".difficulty-btn").forEach(btn => btn.classList.remove("active"));
                 button.classList.add("active");
+                document.getElementById("timerDisplay").classList.toggle("hidden", difficulty !== "baby");
                 updateUI();
             });
         });
@@ -171,7 +183,18 @@
             let vx = 0;
             let color = "#d9534f";
 
-            if (score >= 10 && roll < 0.25) {
+            if (difficulty === "baby") {
+                // Gelbe Sammelblöcke geben jeweils fünf Sekunden Zeit zurück.
+                if (roll < 0.45) {
+                    type = "collectible";
+                    color = "#f0ad4e";
+                } else if (roll < 0.70) {
+                    type = "wide";
+                    w = 64;
+                    h = 24;
+                    color = "#a94442";
+                }
+            } else if (score >= 10 && roll < 0.25) {
                 type = difficulty === "extra" ? "colorShift" : "zigzag";
                 w = 26;
                 h = 26;
@@ -226,10 +249,22 @@
             drawOverlay(message, "Tippen oder Leertaste zum Neustarten", recordText);
         }
 
-        function loop() {
+        function loop(timestamp = 0) {
             if (!running) return;
+            const deltaSeconds = lastFrameTime ? Math.min((timestamp - lastFrameTime) / 1000, 0.1) : 0;
+            lastFrameTime = timestamp;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             const settings = difficultySettings[difficulty];
+
+            if (difficulty === "baby") {
+                survivalTimer -= deltaSeconds;
+                if (survivalTimer <= 0) {
+                    survivalTimer = 0;
+                    updateUI();
+                    finishGame("Zeit abgelaufen! Score: " + score);
+                    return;
+                }
+            }
 
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
@@ -280,10 +315,21 @@
                 ctx.fillStyle = en.color;
                 ctx.fillRect(en.x, en.y, en.w, en.h);
 
-                if (player.x + pad < en.x + en.w - pad &&
+                const overlaps = player.x + pad < en.x + en.w - pad &&
                     player.x + player.w - pad > en.x + pad &&
                     player.y + pad < en.y + en.h - pad &&
-                    player.y + player.h - pad > en.y + pad) {
+                    player.y + player.h - pad > en.y + pad;
+
+                if (overlaps && difficulty === "baby" && en.type === "collectible") {
+                    score++;
+                    survivalTimer = SURVIVAL_TIME;
+                    enemies.splice(i, 1);
+                    i--;
+                    updateUI();
+                    continue;
+                }
+
+                if (overlaps && !(difficulty === "baby" && en.type === "collectible")) {
                     finishGame("Game Over! Score: " + score);
                     return;
                 }
@@ -291,6 +337,10 @@
 
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
+                    // Baby-Modus: Verfehlte gelbe Sammelblöcke kosten ein Leben (Timer läuft aus).
+                    if (difficulty === "baby" && en.type === "collectible") {
+                        return false;
+                    }
                     score++;
                     const startMultiplier = settings.startMultiplier || 1;
                     baseSpeed = (settings.startSpeed * startMultiplier) + (score * settings.enemyIncrease);
@@ -301,6 +351,7 @@
                 return true;
             });
 
+            updateUI();
             animId = requestAnimationFrame(loop);
         }
 
