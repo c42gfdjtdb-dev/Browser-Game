@@ -51,17 +51,21 @@
         let keys = { left: false, right: false };
         let enemies = [];
         let score = 0;
-        let highscore = parseInt(localStorage.getItem("schulGameHighscore")) || 0;
+        let difficulty = "normal";
+        let highscore = loadHighscore(difficulty);
         let baseSpeed = 4;
         let running = false;
         let animId;
-        let difficulty = "normal";
 
         const difficultySettings = {
             easy:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.05, playerIncrease: 0.03, minSpawn: 0.035, maxSpawn: 0.085, spawnIncrease: 0.0005 },
             normal: { startSpeed: 4, playerSpeed: 6, enemyIncrease: 0.08, playerIncrease: 0.04, minSpawn: 0.050, maxSpawn: 0.110, spawnIncrease: 0.0006 },
             hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 }
         };
+
+        function loadHighscore(mode) {
+            return Number(localStorage.getItem("schulGameHighscore_" + mode)) || 0;
+        }
 
         document.getElementById("highscore").innerText = highscore;
 
@@ -97,8 +101,10 @@
         document.querySelectorAll(".difficulty-btn").forEach(button => {
             button.addEventListener("click", () => {
                 difficulty = button.dataset.difficulty;
+                highscore = loadHighscore(difficulty);
                 document.querySelectorAll(".difficulty-btn").forEach(btn => btn.classList.remove("active"));
                 button.classList.add("active");
+                updateUI();
             });
         });
 
@@ -237,7 +243,7 @@
                     let recordText = "";
                     if (score > highscore) {
                         highscore = score;
-                        localStorage.setItem("schulGameHighscore", highscore);
+                        localStorage.setItem("schulGameHighscore_" + difficulty, highscore);
                         updateUI();
                         recordText = "Neuer Highscore!";
                     }
