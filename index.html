@@ -51,6 +51,7 @@
             enemies = [];
             score = 0;
             baseSpeed = 4;
+            player.speed = 6;
             running = true;
             updateUI();
             loop();
@@ -135,8 +136,8 @@
                 color = "#a94442";
             }
 
-            const randX = Math.random() < 0.2 
-                ? (Math.random() < 0.5 ? 0 : canvas.width - w) 
+            const randX = Math.random() < 0.2
+                ? (Math.random() < 0.5 ? 0 : canvas.width - w)
                 : Math.random() * (canvas.width - w);
 
             enemies.push({ x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type });
@@ -212,12 +213,12 @@
                 }
             }
 
-            // Punkte zählen & Tempo erhöhen
+            // Punkte zählen & Tempo unbegrenzt erhöhen
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
-                    baseSpeed = Math.min(12, 4 + (score * 0.08));
-                    player.speed = Math.min(10, 6 + (score * 0.04));
+                    baseSpeed = 4 + (score * 0.08);
+                    player.speed = 6 + (score * 0.04);
                     updateUI();
                     return false;
                 }
