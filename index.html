@@ -33,6 +33,7 @@
         <button class="difficulty-btn" data-difficulty="easy">Leicht</button>
         <button class="difficulty-btn active" data-difficulty="normal">Normal</button>
         <button class="difficulty-btn" data-difficulty="hard">Schwer</button>
+        <button class="difficulty-btn" data-difficulty="extra">Extra schwer</button>
         <button onclick="startGame()">Spiel starten</button>
     </div>
     
@@ -46,6 +47,7 @@
     <script>
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
+        const WALL_WIDTH = 12;
         
         let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
@@ -60,7 +62,8 @@
         const difficultySettings = {
             easy:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.05, playerIncrease: 0.03, minSpawn: 0.035, maxSpawn: 0.085, spawnIncrease: 0.0005 },
             normal: { startSpeed: 4, playerSpeed: 6, enemyIncrease: 0.08, playerIncrease: 0.04, minSpawn: 0.050, maxSpawn: 0.110, spawnIncrease: 0.0006 },
-            hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 }
+            hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 },
+            extra:  { startSpeed: 6, playerSpeed: 6, enemyIncrease: 0.15, playerIncrease: 0.06, minSpawn: 0.075, maxSpawn: 0.180, spawnIncrease: 0.001 }
         };
 
         function loadHighscore(mode) {
@@ -75,7 +78,7 @@
             keys.left = false;
             keys.right = false;
             document.getElementById("gameMenu").classList.remove("hidden");
-            drawOverlay("Schwierigkeit wählen", "Wähle Leicht, Normal oder Schwer");
+            drawOverlay("Schwierigkeit wählen", "Wähle einen Modus und starte");
         }
 
         function startGame() {
@@ -108,7 +111,6 @@
             });
         });
 
-        // Maus- & Touch-Steuerung
         function moveToPointer(clientX) {
             if (!running) return;
             const rect = canvas.getBoundingClientRect();
@@ -131,7 +133,6 @@
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
 
-        // On-Screen-Buttons
         const btnLeft = document.getElementById("btnLeft");
         const btnRight = document.getElementById("btnRight");
 
@@ -147,7 +148,6 @@
         btnRight.addEventListener("touchstart", e => { e.preventDefault(); keys.right = true; });
         btnRight.addEventListener("touchend", e => { e.preventDefault(); keys.right = false; });
 
-        // Tastatursteuerung
         document.addEventListener("keydown", e => {
             if (e.key === "ArrowLeft" || e.key === "a") keys.left = true;
             if (e.key === "ArrowRight" || e.key === "d") keys.right = true;
@@ -158,6 +158,10 @@
             if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
+        function randomBrightColor() {
+            return `hsl(${Math.floor(Math.random() * 360)}, 85%, 50%)`;
+        }
+
         function spawnEnemy() {
             const roll = Math.random();
             let type = "normal";
@@ -167,11 +171,12 @@
             let color = "#d9534f";
 
             if (score >= 10 && roll < 0.25) {
-                type = "zigzag";
+                // Im Extra-schwer-Modus wechseln diese Blöcke zufällig Richtung und Farbe.
+                type = difficulty === "extra" ? "colorShift" : "zigzag";
                 w = 26;
                 h = 26;
                 vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
-                color = "#f0ad4e";
+                color = difficulty === "extra" ? randomBrightColor() : "#f0ad4e";
             } else if (roll < 0.45) {
                 type = "wide";
                 w = 64;
@@ -179,11 +184,16 @@
                 color = "#a94442";
             }
 
+            const minX = difficulty === "extra" ? WALL_WIDTH : 0;
+            const maxX = canvas.width - minX - w;
             const randX = Math.random() < 0.2
-                ? (Math.random() < 0.5 ? 0 : canvas.width - w)
-                : Math.random() * (canvas.width - w);
+                ? (Math.random() < 0.5 ? minX : maxX)
+                : minX + Math.random() * (maxX - minX);
 
-            enemies.push({ x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type });
+            enemies.push({
+                x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type,
+                turnTimer: 25 + Math.floor(Math.random() * 55)
+            });
         }
 
         function drawOverlay(title, subtitle, extra = "") {
@@ -203,33 +213,69 @@
             ctx.fillText(subtitle, canvas.width / 2, canvas.height / 2 + 35);
         }
 
+        function finishGame(message) {
+            running = false;
+            let recordText = "";
+            if (score > highscore) {
+                highscore = score;
+                localStorage.setItem("schulGameHighscore_" + difficulty, highscore);
+                updateUI();
+                recordText = "Neuer Highscore!";
+            }
+            document.getElementById("gameMenu").classList.remove("hidden");
+            drawOverlay(message, "Tippen oder Leertaste zum Neustarten", recordText);
+        }
+
         function loop() {
             if (!running) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const settings = difficultySettings[difficulty];
 
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
-            if (player.x < 0) player.x = 0;
-            if (player.x > canvas.width - player.w) player.x = canvas.width - player.w;
+
+            // Im Extra-schwer-Modus sind die roten Seitenwände tödlich.
+            if (difficulty === "extra" &&
+                (player.x <= WALL_WIDTH || player.x + player.w >= canvas.width - WALL_WIDTH)) {
+                finishGame("Wand berührt! Score: " + score);
+                return;
+            }
+            if (difficulty !== "extra") {
+                player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+            }
+
+            if (difficulty === "extra") {
+                ctx.fillStyle = "#d71920";
+                ctx.fillRect(0, 0, WALL_WIDTH, canvas.height);
+                ctx.fillRect(canvas.width - WALL_WIDTH, 0, WALL_WIDTH, canvas.height);
+            }
 
             ctx.fillStyle = "#2b579a";
             ctx.fillRect(player.x, player.y, player.w, player.h);
 
-            const settings = difficultySettings[difficulty];
             const spawnChance = Math.min(settings.maxSpawn, settings.minSpawn + (score * settings.spawnIncrease));
-            if (Math.random() < spawnChance) {
-                spawnEnemy();
-            }
+            if (Math.random() < spawnChance) spawnEnemy();
 
             const pad = 4;
             for (let i = 0; i < enemies.length; i++) {
-                let en = enemies[i];
+                const en = enemies[i];
                 en.y += baseSpeed;
+
+                if (en.type === "colorShift") {
+                    en.turnTimer--;
+                    if (en.turnTimer <= 0) {
+                        en.vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 3);
+                        en.color = randomBrightColor();
+                        en.turnTimer = 25 + Math.floor(Math.random() * 55);
+                    }
+                }
                 en.x += en.vx;
 
-                if (en.type === "zigzag") {
-                    if (en.x <= 0) { en.x = 0; en.vx *= -1; }
-                    if (en.x >= canvas.width - en.w) { en.x = canvas.width - en.w; en.vx *= -1; }
+                if (en.type === "zigzag" || en.type === "colorShift") {
+                    const leftLimit = difficulty === "extra" ? WALL_WIDTH : 0;
+                    const rightLimit = canvas.width - leftLimit - en.w;
+                    if (en.x <= leftLimit) { en.x = leftLimit; en.vx = Math.abs(en.vx); }
+                    if (en.x >= rightLimit) { en.x = rightLimit; en.vx = -Math.abs(en.vx); }
                 }
 
                 ctx.fillStyle = en.color;
@@ -239,21 +285,12 @@
                     player.x + player.w - pad > en.x + pad &&
                     player.y + pad < en.y + en.h - pad &&
                     player.y + player.h - pad > en.y + pad) {
-                    running = false;
-                    let recordText = "";
-                    if (score > highscore) {
-                        highscore = score;
-                        localStorage.setItem("schulGameHighscore_" + difficulty, highscore);
-                        updateUI();
-                        recordText = "Neuer Highscore!";
-                    }
-                    document.getElementById("gameMenu").classList.remove("hidden");
-                    drawOverlay("Game Over! Score: " + score, "Tippen oder Leertaste zum Neustarten", recordText);
+                    finishGame("Game Over! Score: " + score);
                     return;
                 }
             }
 
-            // Die Geschwindigkeit steigt bei jedem Punkt weiter – ohne obere Grenze.
+            // Das Tempo steigt mit jedem Punkt ohne obere Grenze.
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
