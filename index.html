@@ -63,7 +63,7 @@
             easy:   { startSpeed: 3, playerSpeed: 7, enemyIncrease: 0.05, playerIncrease: 0.03, minSpawn: 0.035, maxSpawn: 0.085, spawnIncrease: 0.0005 },
             normal: { startSpeed: 4, playerSpeed: 6, enemyIncrease: 0.08, playerIncrease: 0.04, minSpawn: 0.050, maxSpawn: 0.110, spawnIncrease: 0.0006 },
             hard:   { startSpeed: 5, playerSpeed: 6, enemyIncrease: 0.12, playerIncrease: 0.05, minSpawn: 0.065, maxSpawn: 0.150, spawnIncrease: 0.0008 },
-            extra:  { startSpeed: 6, playerSpeed: 6, enemyIncrease: 0.15, playerIncrease: 0.06, minSpawn: 0.075, maxSpawn: 0.180, spawnIncrease: 0.001 }
+            extra:  { startSpeed: 6, startMultiplier: 2, playerSpeed: 6, enemyIncrease: 0.15, playerIncrease: 0.06, minSpawn: 0.075, maxSpawn: 0.180, spawnIncrease: 0.001 }
         };
 
         function loadHighscore(mode) {
@@ -84,11 +84,12 @@
         function startGame() {
             cancelAnimationFrame(animId);
             const settings = difficultySettings[difficulty];
+            const startMultiplier = settings.startMultiplier || 1;
             player.x = (canvas.width - player.w) / 2;
             player.speed = settings.playerSpeed;
             enemies = [];
             score = 0;
-            baseSpeed = settings.startSpeed;
+            baseSpeed = settings.startSpeed * startMultiplier;
             running = true;
             document.getElementById("gameMenu").classList.add("hidden");
             updateUI();
@@ -171,7 +172,6 @@
             let color = "#d9534f";
 
             if (score >= 10 && roll < 0.25) {
-                // Im Extra-schwer-Modus wechseln diese Blöcke zufällig Richtung und Farbe.
                 type = difficulty === "extra" ? "colorShift" : "zigzag";
                 w = 26;
                 h = 26;
@@ -234,7 +234,6 @@
             if (keys.left) player.x -= player.speed;
             if (keys.right) player.x += player.speed;
 
-            // Im Extra-schwer-Modus sind die roten Seitenwände tödlich.
             if (difficulty === "extra" &&
                 (player.x <= WALL_WIDTH || player.x + player.w >= canvas.width - WALL_WIDTH)) {
                 finishGame("Wand berührt! Score: " + score);
@@ -290,11 +289,11 @@
                 }
             }
 
-            // Das Tempo steigt mit jedem Punkt ohne obere Grenze.
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
                     score++;
-                    baseSpeed = settings.startSpeed + (score * settings.enemyIncrease);
+                    const startMultiplier = settings.startMultiplier || 1;
+                    baseSpeed = (settings.startSpeed * startMultiplier) + (score * settings.enemyIncrease);
                     player.speed = settings.playerSpeed + (score * settings.playerIncrease);
                     updateUI();
                     return false;
