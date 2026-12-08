@@ -38,9 +38,9 @@
         <button class="difficulty-btn" data-difficulty="extra">Extra schwer</button>
         <button onclick="startGame()">Spiel starten</button>
     </div>
-    
+
     <canvas id="game" width="420" height="520"></canvas>
-    
+
     <div class="controls">
         <button class="ctrl-btn" id="btnLeft">◀ Links</button>
         <button class="ctrl-btn" id="btnRight">Rechts ▶</button>
@@ -51,7 +51,7 @@
         const ctx = canvas.getContext("2d");
         const WALL_WIDTH = 12;
         const SURVIVAL_TIME = 5;
-        
+
         let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
         let enemies = [];
@@ -140,7 +140,7 @@
             if (!running) { startGame(); return; }
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
-        
+
         canvas.addEventListener("touchmove", e => {
             e.preventDefault();
             moveToPointer(e.touches[0].clientX);
@@ -171,10 +171,6 @@
             if (e.key === "ArrowRight" || e.key === "d") keys.right = false;
         });
 
-        function randomBrightColor() {
-            return `hsl(${Math.floor(Math.random() * 360)}, 85%, 50%)`;
-        }
-
         function spawnEnemy() {
             const roll = Math.random();
             let type = "normal";
@@ -184,9 +180,12 @@
             let color = "#d9534f";
 
             if (difficulty === "baby") {
-                // Gelbe Sammelblöcke geben jeweils fünf Sekunden Zeit zurück.
-                if (roll < 0.45) {
+                // Kleine, seltene gelbe Sammelblöcke bewegen sich seitlich und springen ab.
+                if (roll < 0.18) {
                     type = "collectible";
+                    w = 18;
+                    h = 18;
+                    vx = (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 1.5);
                     color = "#f0ad4e";
                 } else if (roll < 0.70) {
                     type = "wide";
@@ -217,6 +216,10 @@
                 x: randX, y: -h, w: w, h: h, vx: vx, color: color, type: type,
                 turnTimer: 25 + Math.floor(Math.random() * 55)
             });
+        }
+
+        function randomBrightColor() {
+            return `hsl(${Math.floor(Math.random() * 360)}, 85%, 50%)`;
         }
 
         function drawOverlay(title, subtitle, extra = "") {
@@ -305,7 +308,7 @@
                 }
                 en.x += en.vx;
 
-                if (en.type === "zigzag" || en.type === "colorShift") {
+                if (en.type === "zigzag" || en.type === "colorShift" || en.type === "collectible") {
                     const leftLimit = difficulty === "extra" ? WALL_WIDTH : 0;
                     const rightLimit = canvas.width - leftLimit - en.w;
                     if (en.x <= leftLimit) { en.x = leftLimit; en.vx = Math.abs(en.vx); }
@@ -337,7 +340,6 @@
 
             enemies = enemies.filter(en => {
                 if (en.y > canvas.height) {
-                    // Baby-Modus: Verfehlte gelbe Sammelblöcke kosten ein Leben (Timer läuft aus).
                     if (difficulty === "baby" && en.type === "collectible") {
                         return false;
                     }
