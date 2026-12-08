@@ -24,7 +24,7 @@
         <strong>Score: <span id="score">0</span></strong>
         <span>Highscore: <strong id="highscore">0</strong></span>
         <span>Speed: <span id="speedDisplay">1.0</span>x</span>
-        <span id="timerDisplay" class="hidden">Zeit: <strong id="survivalTimer">5.0</strong>s</span>
+        <span id="timerDisplay" class="hidden">Zeit: <strong id="survivalTimer">7.0</strong>s</span>
         <button onclick="showMenu()">Schwierigkeit</button>
         <button onclick="startGame()">Neustart</button>
     </div>
@@ -50,7 +50,7 @@
         const canvas = document.getElementById("game");
         const ctx = canvas.getContext("2d");
         const WALL_WIDTH = 12;
-        const SURVIVAL_TIME = 5;
+        const SURVIVAL_TIME = 7;
 
         let player = { x: 195, y: 475, w: 30, h: 30, speed: 6 };
         let keys = { left: false, right: false };
@@ -136,13 +136,13 @@
         canvas.addEventListener("click", () => { if (!running) startGame(); });
 
         canvas.addEventListener("touchstart", e => {
-            e.preventDefault();
+            e.preventEventDefault();
             if (!running) { startGame(); return; }
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
 
         canvas.addEventListener("touchmove", e => {
-            e.preventDefault();
+            e.preventEventDefault();
             moveToPointer(e.touches[0].clientX);
         }, { passive: false });
 
@@ -180,7 +180,6 @@
             let color = "#d9534f";
 
             if (difficulty === "baby") {
-                // Kleine, seltene gelbe Sammelblöcke bewegen sich seitlich und springen ab.
                 if (roll < 0.18) {
                     type = "collectible";
                     w = 18;
